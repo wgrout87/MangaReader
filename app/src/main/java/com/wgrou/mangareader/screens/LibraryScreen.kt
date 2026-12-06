@@ -32,6 +32,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import android.graphics.BitmapFactory
 
 @Composable
 fun LibraryScreen(
@@ -127,7 +132,7 @@ fun LibraryScreen(
                             Card(
                                 modifier = Modifier
                                     .width(150.dp)
-                                    .height(270.dp)
+                                    .height(310.dp)
                                     .padding(end = 12.dp)
                                     .clickable {
                                         onContinueReading(item)
@@ -139,21 +144,50 @@ fun LibraryScreen(
                                 ) {
 
                                     // Reserved for actual cover artwork later.
+                                    val posterBitmap = remember(item.seriesTitle) {
+                                        library
+                                            .getSeriesByTitle(item.seriesTitle)
+                                            ?.let { series ->
+                                                library.getPosterFile(series)
+                                            }
+                                            ?.let { posterFile ->
+                                                BitmapFactory.decodeFile(
+                                                    posterFile.absolutePath
+                                                )
+                                            }
+                                            ?.asImageBitmap()
+                                    }
+
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(190.dp),
                                         color = MaterialTheme.colorScheme.background
                                     ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = "NO\nCOVER",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.secondary
+
+                                        if (posterBitmap != null) {
+
+                                            Image(
+                                                bitmap = posterBitmap,
+                                                contentDescription = "${item.seriesTitle} cover",
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
                                             )
+
+                                        } else {
+
+                                            Box(
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "NO\nCOVER",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.secondary
+                                                )
+                                            }
+
                                         }
+
                                     }
 
                                     Column(
@@ -235,9 +269,58 @@ fun LibraryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(88.dp),
+                            .height(148.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+
+                        val posterBitmap = remember(manga.folderName) {
+                            library
+                                .getPosterFile(manga)
+                                ?.let { posterFile ->
+                                    BitmapFactory.decodeFile(
+                                        posterFile.absolutePath
+                                    )
+                                }
+                                ?.asImageBitmap()
+                        }
+
+                        Surface(
+                            modifier = Modifier
+                                .width(112.dp)
+                                .fillMaxHeight()
+                                .padding(
+                                    start = 6.dp,
+                                    top = 6.dp,
+                                    bottom = 6.dp
+                                ),
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.background
+                        ) {
+
+                            if (posterBitmap != null) {
+
+                                Image(
+                                    bitmap = posterBitmap,
+                                    contentDescription = "${manga.title} cover",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+
+                            } else {
+
+                                Box(
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "NO\nCOVER",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+
+                            }
+
+                        }
 
                         Column(
                             modifier = Modifier
@@ -269,28 +352,6 @@ fun LibraryScreen(
                                                 displayChapter
                                             )
                                         }
-                                )
-
-                            }
-
-                        }
-
-                        // Reserved for actual cover artwork in V2.
-                        Surface(
-                            modifier = Modifier
-                                .width(58.dp)
-                                .fillMaxHeight(),
-                            color = MaterialTheme.colorScheme.background
-                        ) {
-
-                            Box(
-                                contentAlignment = Alignment.Center
-                            ) {
-
-                                Text(
-                                    text = "NO\nCOVER",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary
                                 )
 
                             }

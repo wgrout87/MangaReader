@@ -109,6 +109,24 @@ class LibraryManager(
 
     }
 
+    fun getPosterFile(
+        series: Series
+    ): File? {
+
+        val posterFile =
+            File(
+                File(
+                    libraryFolder,
+                    series.folderName
+                ),
+                "poster.webp"
+            )
+
+        return posterFile
+            .takeIf { it.isFile }
+
+    }
+
     fun getSeriesByTitle(
         title: String
     ): Series? {
