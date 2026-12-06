@@ -392,6 +392,10 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                var keepReaderOverlayVisible by remember {
+                    mutableStateOf(false)
+                }
+
                 if (chapterLoadError != null) {
 
                     ChapterLoadErrorScreen(
@@ -542,6 +546,15 @@ class MainActivity : ComponentActivity() {
                             onLibrary = {
                                 refreshProgress()
                                 readerSession.selectSeries(null)
+                            },
+                            initialOverlayVisible = keepReaderOverlayVisible,
+
+                            onChapterNavigationFromOverlay = {
+                                keepReaderOverlayVisible = true
+                            },
+
+                            onOverlayHidden = {
+                                keepReaderOverlayVisible = false
                             }
                         )
 

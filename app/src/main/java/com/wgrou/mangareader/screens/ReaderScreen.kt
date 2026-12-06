@@ -49,6 +49,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import com.wgrou.mangareader.reader.paperWarmthFilter
 import com.wgrou.mangareader.reader.PaperTextureOverlay
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import kotlinx.coroutines.delay
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,7 +72,10 @@ fun ReaderScreen(
     onPreviousChapter: () -> Unit,
     onPreviousChapterFromStart: () -> Unit,
     onChapterList: () -> Unit,
-    onLibrary: () -> Unit
+    onLibrary: () -> Unit,
+    initialOverlayVisible: Boolean,
+    onChapterNavigationFromOverlay: () -> Unit,
+    onOverlayHidden: () -> Unit
 ) {
 
     val previousPageOffset =
@@ -95,7 +103,39 @@ fun ReaderScreen(
     )
 
     var showOverlay by remember {
+        mutableStateOf(initialOverlayVisible)
+    }
+
+    var overlayTimerReset by remember {
+        mutableStateOf(0)
+    }
+
+    var sliderInUse by remember {
         mutableStateOf(false)
+    }
+
+    val sliderInteractionSource = remember {
+        MutableInteractionSource()
+    }
+
+    LaunchedEffect(
+        showOverlay,
+        overlayTimerReset,
+        sliderInUse
+    ) {
+
+        if (
+            showOverlay &&
+            !sliderInUse
+        ) {
+
+            delay(3000)
+
+            showOverlay = false
+            onOverlayHidden()
+
+        }
+
     }
 
     var customPagerDragActive by remember {
@@ -104,10 +144,6 @@ fun ReaderScreen(
 
     val coroutineScope =
         rememberCoroutineScope()
-
-    val sliderInteractionSource = remember {
-        MutableInteractionSource()
-    }
 
     LaunchedEffect(
         pagerState.settledPage,
@@ -498,7 +534,18 @@ fun ReaderScreen(
                                 .pointerInput(page) {
                                     detectTapGestures(
                                         onTap = {
-                                            showOverlay = !showOverlay
+
+                                            if (showOverlay) {
+
+                                                showOverlay = false
+                                                onOverlayHidden()
+
+                                            } else {
+
+                                                showOverlay = true
+
+                                            }
+
                                         },
                                         onDoubleTap = {
                                             scale = 1f
@@ -567,128 +614,162 @@ fun ReaderScreen(
             val currentActualPageIndex =
                 pagerState.currentPage - previousPageOffset
 
-            if (
-                showOverlay &&
-                currentActualPageIndex in pages.indices
-            ) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            if (currentActualPageIndex in pages.indices) {
+
+                AnimatedVisibility(
+                    visible = showOverlay,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    enter = EnterTransition.None,
+                    exit = fadeOut(
+                        animationSpec = tween(
+                            durationMillis = 500
+                        )
+                    )
                 ) {
 
-                    // Return to the chapter list.
-                    IconButton(
-                        onClick = onChapterList
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardReturn,
-                            contentDescription = "Chapter list"
-                        )
-                    }
-
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
 
-                        // In our right-to-left reader, left means next chapter.
-                        if (hasNextChapter) {
-                            IconButton(
-                                onClick = onNextChapter
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.KeyboardArrowLeft,
-                                    contentDescription = "Next chapter"
-                                )
-                            }
+                        // Return to the chapter list.
+                        IconButton(
+                            onClick = onChapterList
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardReturn,
+                                contentDescription = "Chapter list"
+                            )
                         }
 
-                        // Right means previous chapter.
-                        if (hasPreviousChapter) {
-                            IconButton(
-                                onClick = onPreviousChapterFromStart
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.KeyboardArrowRight,
-                                    contentDescription = "Previous chapter"
-                                )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+
+                            // In our right-to-left reader, left means next chapter.
+                            if (hasNextChapter) {
+                                IconButton(
+                                    onClick = {
+                                        onChapterNavigationFromOverlay()
+                                        onNextChapter()
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowLeft,
+                                        contentDescription = "Next chapter"
+                                    )
+                                }
+                            }
+
+                            // Right means previous chapter.
+                            if (hasPreviousChapter) {
+                                IconButton(
+                                    onClick = {
+                                        onChapterNavigationFromOverlay()
+                                        onPreviousChapterFromStart()
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowRight,
+                                        contentDescription = "Previous chapter"
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .background(
-                            MaterialTheme.colorScheme.surface
+                AnimatedVisibility(
+                    visible = showOverlay,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = EnterTransition.None,
+                    exit = fadeOut(
+                        animationSpec = tween(
+                            durationMillis = 500
                         )
-                        .padding(
-                            horizontal = 16.dp,
-                            vertical = 12.dp
-                        )
+                    )
                 ) {
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                MaterialTheme.colorScheme.surface
+                            )
+                            .padding(
+                                horizontal = 16.dp,
+                                vertical = 12.dp
+                            )
                     ) {
 
-                        Text(
-                            text = "Chapter $chapter",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
 
-                        Text(
-                            text = "${currentActualPageIndex + 1} / ${pages.size}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary
+                            Text(
+                                text = "Chapter $chapter",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+
+                            Text(
+                                text = "${currentActualPageIndex + 1} / ${pages.size}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+
+                        }
+
+                        Slider(
+                            interactionSource = sliderInteractionSource,
+                            thumb = {
+                                Surface(
+                                    modifier = Modifier.size(23.dp),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    border = BorderStroke(
+                                        3.dp,
+                                        MaterialTheme.colorScheme.onBackground
+                                    )
+                                ) {}
+                            },
+                            value = currentActualPageIndex.toFloat(),
+                            onValueChange = { value ->
+
+                                sliderInUse = true
+
+                                coroutineScope.launch {
+
+                                    pagerState.scrollToPage(
+                                        value.toInt() + previousPageOffset
+                                    )
+
+                                }
+
+                            },
+
+                            onValueChangeFinished = {
+                                sliderInUse = false
+                                overlayTimerReset++
+                            },
+                            valueRange =
+                                0f..(pages.size - 1).toFloat(),
+                            steps =
+                                (pages.size - 2).coerceAtLeast(0),
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.outline,
+                                activeTickColor = MaterialTheme.colorScheme.onBackground
+                            )
                         )
 
                     }
-
-                    Slider(
-                        interactionSource = sliderInteractionSource,
-                        thumb = {
-                            Surface(
-                                modifier = Modifier.size(23.dp),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary,
-                                border = BorderStroke(
-                                    3.dp,
-                                    MaterialTheme.colorScheme.onBackground
-                                )
-                            ) {}
-                        },
-                        value = currentActualPageIndex.toFloat(),
-                        onValueChange = { value ->
-
-                            coroutineScope.launch {
-
-                                pagerState.scrollToPage(
-                                    value.toInt() + previousPageOffset
-                                )
-
-                            }
-
-                        },
-                        valueRange =
-                            0f..(pages.size - 1).toFloat(),
-                        steps =
-                            (pages.size - 2).coerceAtLeast(0),
-                        colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = MaterialTheme.colorScheme.outline,
-                            activeTickColor = MaterialTheme.colorScheme.onBackground
-                        )
-                    )
 
                 }
 
@@ -699,4 +780,3 @@ fun ReaderScreen(
     }
 
 }
-
